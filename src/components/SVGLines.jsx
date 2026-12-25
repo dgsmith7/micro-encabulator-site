@@ -37,15 +37,15 @@ function SVGLines({ lineProps, visible = true, isFixed = false }) {
     top: 0,
     pointerEvents: "none", // Allow clicks to pass through
     zIndex: 10001, // above images and overlays
-    width: "100vw",
-    height: "100vh",
+    width: isFixed ? "100vw" : "100%",
+    height: isFixed ? "100vh" : "100%",
   };
 
   return (
     <svg
       style={baseStyle}
-      width="100vw"
-      height="100vh"
+      width={isFixed ? "100vw" : "100%"}
+      height={isFixed ? "100vh" : "100%"}
       className={`overlay-lines ${!visible ? "fade-out" : ""}`}
     >
       <line

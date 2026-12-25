@@ -60,6 +60,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -109,20 +110,61 @@ it("projects original world-space anchors with the original camera framing", () 
 
 it("uses the mobile snapshot and calibrated image pointer", () => {
   deviceState.type = "mobile";
+  deviceState.orientation = "p";
+  let resize;
+  let size = { width: 390, height: 900 };
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback) {
+      resize = callback;
+    }
+    observe() {}
+    disconnect() {}
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function () {
+      if (this.classList.contains("snapshot-crossfade")) return size;
+      return { x: 0, y: 0, width: 0, height: 0 };
+    }
+  );
   render(<App />);
   fireEvent.keyDown(window, { key: "ArrowDown" });
   act(() => vi.advanceTimersByTime(450));
 
-  const pointer = STOPS[1].line2DMobileLandscape;
+  const image = document.querySelector(".snapshot-img");
+  Object.defineProperties(image, {
+    naturalWidth: { value: 1440 },
+    naturalHeight: { value: 2558 },
+  });
+  fireEvent.load(image);
+
+  const pointer = STOPS[1].line2DMobilePortrait;
   const expected = normalizeSnapshotLine(
     pointer,
-    { width: window.innerWidth, height: window.innerHeight },
-    16 / 9
+    size,
+    1440 / 2558
   );
   const line = document.querySelector("svg.overlay-lines line");
 
   expect(screen.queryByTestId("model")).toBeNull();
-  expect(document.querySelector(".snapshot-img").src).toContain("stop1ml.webp");
+  expect(image.src).toContain("stop1mp.webp");
   expect(Number(line.getAttribute("x2"))).toBeCloseTo(expected.endX);
   expect(Number(line.getAttribute("y2"))).toBeCloseTo(expected.endY);
+
+  size = { width: 390, height: 800 };
+  act(() => resize());
+  const resized = normalizeSnapshotLine(pointer, size, 1440 / 2558);
+  expect(Number(line.getAttribute("x2"))).toBeCloseTo(resized.endX);
+  expect(Number(line.getAttribute("y2"))).toBeCloseTo(resized.endY);
+
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  act(() => vi.advanceTimersByTime(450));
+  expect(document.querySelector("svg.overlay-lines line")).toBeNull();
+  const nextImage = document.querySelector(".snapshot-img");
+  expect(nextImage.src).toContain("stop2mp.webp");
+  Object.defineProperties(nextImage, {
+    naturalWidth: { value: 1440 },
+    naturalHeight: { value: 2560 },
+  });
+  fireEvent.load(nextImage);
+  expect(document.querySelector("svg.overlay-lines line")).not.toBeNull();
 });

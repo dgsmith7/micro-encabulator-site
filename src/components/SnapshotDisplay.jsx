@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import SVGLines from "./SVGLines";
+import { normalizeSnapshotLine } from "../utils/snapshotLines";
 
 /**
  * SnapshotDisplay Component
@@ -35,6 +36,37 @@ import SVGLines from "./SVGLines";
  * with crossfade transitions and optional SVG line overlay.
  */
 function SnapshotDisplay({ crossfade, lineProps, stop, snapshotImg }) {
+  const containerRef = useRef(null);
+  const [containerSize, setContainerSize] = useState(null);
+  const [loadedImage, setLoadedImage] = useState(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const measure = () => {
+      const { width, height } = container.getBoundingClientRect();
+      setContainerSize((previous) =>
+        previous?.width === width && previous?.height === height
+          ? previous
+          : { width, height }
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  const onImageLoad = (event) => {
+    const image = event.currentTarget;
+    if (image.getAttribute("src") !== snapshotImg) return;
+    setLoadedImage({
+      src: image.getAttribute("src"),
+      aspectRatio: image.naturalWidth / image.naturalHeight,
+    });
+  };
+
   // If there's no image to display, show fallback message
   if (!snapshotImg) {
     return (
@@ -45,15 +77,20 @@ function SnapshotDisplay({ crossfade, lineProps, stop, snapshotImg }) {
   }
 
   const { phase, prev, next } = crossfade;
+  const normalizedLine =
+    loadedImage?.src === snapshotImg
+      ? normalizeSnapshotLine(lineProps, containerSize, loadedImage.aspectRatio)
+      : null;
 
   return (
-    <div className="snapshot-crossfade">
+    <div className="snapshot-crossfade" ref={containerRef}>
       {/* At idle: only show the current image */}
       {phase === "idle" && next && (
         <img
           src={next}
           alt={`Micro-encabulator view ${stop}`}
           className="snapshot-img current"
+          onLoad={onImageLoad}
           style={{ zIndex: 4, pointerEvents: "none" }}
         />
       )}
@@ -64,6 +101,7 @@ function SnapshotDisplay({ crossfade, lineProps, stop, snapshotImg }) {
           src={prev}
           alt={`Previous micro-encabulator view`}
           className="snapshot-img current fade-out"
+          onLoad={onImageLoad}
           style={{ zIndex: 4, pointerEvents: "none" }}
         />
       )}
@@ -74,24 +112,15 @@ function SnapshotDisplay({ crossfade, lineProps, stop, snapshotImg }) {
           src={next}
           alt={`Micro-encabulator view ${stop}`}
           className="snapshot-img next fade-in"
-          style={{ zIndex: 4, pointerEvents: "none" }}
-        />
-      )}
-
-      {/* Initial load: fade in */}
-      {phase === "fade-in" && !prev && next && (
-        <img
-          src={next}
-          alt={`Micro-encabulator view ${stop}`}
-          className="snapshot-img next fade-in"
+          onLoad={onImageLoad}
           style={{ zIndex: 4, pointerEvents: "none" }}
         />
       )}
 
       {/* SVG lines overlay, always above images */}
-      {lineProps && stop !== 0 && (
+      {normalizedLine && stop !== 0 && (
         <SVGLines
-          lineProps={lineProps}
+          lineProps={normalizedLine}
           visible={crossfade.phase !== "fade-out"}
           isFixed={false}
         />

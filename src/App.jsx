@@ -20,7 +20,6 @@ import CreditsModal from "./components/CreditsModal";
 import SVGLines from "./components/SVGLines";
 import SnapshotDisplay from "./components/SnapshotDisplay";
 import { getNextStopIndex } from "./utils/navigation";
-import { normalizeSnapshotLine } from "./utils/snapshotLines";
 
 const base = import.meta.env.BASE_URL;
 
@@ -262,18 +261,12 @@ function App() {
   }, [stop, canvasSize]);
 
   let lineProps = null;
+  let snapshotLine = null;
   if (useSnapshotsOnly && stop !== 0) {
-    const lineOverride =
+    snapshotLine =
       orientation === "p"
         ? stopData.line2DMobilePortrait
         : stopData.line2DMobileLandscape;
-    const snapshotAspectRatio = orientation === "p" ? 9 / 16 : 16 / 9;
-    lineProps =
-      normalizeSnapshotLine(
-        lineOverride || stopData.line2D,
-        canvasSize,
-        snapshotAspectRatio
-      ) || null;
   } else if (cameraObj && modalPos && stopData.lineTo) {
     const linePoint = new THREE.Vector3(
       stopData.lineTo.x,
@@ -337,7 +330,7 @@ function App() {
             }}
             snapshotImg={snapshotImg}
             stop={stop}
-            lineProps={lineProps}
+            lineProps={snapshotLine}
           />
         ) : (
           <Canvas

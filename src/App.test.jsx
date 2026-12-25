@@ -5,8 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
 import { STOPS } from "./data/stopsData";
 import { project3DToScreen } from "./utils/animation";
+import { normalizeSnapshotLine } from "./utils/snapshotLines";
 
-const deviceState = vi.hoisted(() => ({ type: "desktop" }));
+const deviceState = vi.hoisted(() => ({ type: "desktop", orientation: "l" }));
 
 vi.mock("@react-three/fiber", () => ({
   Canvas: ({ children, onCreated }) => {
@@ -47,13 +48,14 @@ vi.mock("./components/3d/MicroEncabulatorModel", () => ({
 }));
 vi.mock("./utils/deviceDetection", () => ({
   getDeviceType: () => deviceState.type,
-  getOrientation: () => "l",
+  getOrientation: () => deviceState.orientation,
 }));
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   deviceState.type = "desktop";
+  deviceState.orientation = "l";
 });
 
 afterEach(() => {
@@ -105,25 +107,22 @@ it("projects original world-space anchors with the original camera framing", () 
   );
 });
 
-it("uses the same 3D anchor projection on mobile", () => {
+it("uses the mobile snapshot and calibrated image pointer", () => {
   deviceState.type = "mobile";
   render(<App />);
-  fireEvent.wheel(window, { deltaY: 100 });
-  act(() => vi.advanceTimersByTime(400));
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  act(() => vi.advanceTimersByTime(450));
 
-  const camera = new THREE.PerspectiveCamera(45, 800 / 600, 0.1, 5000);
-  camera.position.set(0, 0, 100);
-  camera.lookAt(0, 0, 0);
-  const { x, y, z } = STOPS[1].lineTo;
-  const expected = project3DToScreen(
-    new THREE.Vector3(x, y, z),
-    camera,
-    { width: 800, height: 600 }
+  const pointer = STOPS[1].line2DMobileLandscape;
+  const expected = normalizeSnapshotLine(
+    pointer,
+    { width: window.innerWidth, height: window.innerHeight },
+    16 / 9
   );
   const line = document.querySelector("svg.overlay-lines line");
 
-  expect(screen.getByTestId("model")).toBeTruthy();
-  expect(document.querySelector(".snapshot-img")).toBeNull();
-  expect(Number(line.getAttribute("x2"))).toBeCloseTo(expected.x);
-  expect(Number(line.getAttribute("y2"))).toBeCloseTo(expected.y);
+  expect(screen.queryByTestId("model")).toBeNull();
+  expect(document.querySelector(".snapshot-img").src).toContain("stop1ml.webp");
+  expect(Number(line.getAttribute("x2"))).toBeCloseTo(expected.endX);
+  expect(Number(line.getAttribute("y2"))).toBeCloseTo(expected.endY);
 });

@@ -1,6 +1,6 @@
 # Micro-Encabulator Interactive Experience
 
-An immersive 3D product demonstration that adapts seamlessly across desktop, tablet, and mobile devices. The experience showcases the micro-encabulator through a combination of interactive 3D on desktop and optimized image sequences on touch devices.
+An immersive 3D product demonstration that adapts seamlessly across desktop, tablet, and mobile devices. Every device uses the interactive 3D model, with shared 3D anchors keeping pointer lines attached to the same model features.
 
 ## Features
 
@@ -14,17 +14,16 @@ An immersive 3D product demonstration that adapts seamlessly across desktop, tab
 
 ### Mobile & Tablet Experience
 
-- Progressive enhancement for touch devices
-- Device and orientation-specific optimized image sequences
-- Smooth crossfade transitions between views
+- Interactive 3D model with responsive framing
+- Device and orientation-aware layout
 - Touch-based navigation controls
-- Responsive layout adapting to portrait/landscape modes
+- Portrait and landscape layouts
 
 ### Core Technical Features
 
 - Synchronized fade transitions across all UI elements
 - Dynamic positioning system for labels and overlays
-- Adaptive loading strategy based on device capabilities
+- Shared 3D anchor projection across devices
 - Smooth animation system for camera movements
 - Optimized asset loading for various device types
 
@@ -34,7 +33,6 @@ An immersive 3D product demonstration that adapts seamlessly across desktop, tab
 
 - `App.jsx`: Core application logic and state management
 - `MicroEncabulatorModel`: 3D model handling and animations
-- `SnapshotDisplay`: Mobile/tablet view management
 - `SVGLines`: Dynamic overlay line system
 - `ModelLabel`: Responsive label positioning system
 - `TouchNavControls`: Touch device navigation
@@ -43,12 +41,12 @@ An immersive 3D product demonstration that adapts seamlessly across desktop, tab
 
 ```
 public/
-├── snapshots/          # Device-specific image sequences
+├── snapshots/          # Legacy device-specific captures
 │   ├── mobile-l/      # Mobile landscape views
 │   ├── mobile-p/      # Mobile portrait views
 │   ├── tablet-l/      # Tablet landscape views
 │   └── tablet-p/      # Tablet portrait views
-├── scene.gltf         # 3D model for desktop
+├── scene.gltf         # 3D model used on all devices
 └── textures/          # Model textures
 ```
 

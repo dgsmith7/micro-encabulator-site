@@ -6,6 +6,8 @@ import App from "./App";
 import { STOPS } from "./data/stopsData";
 import { project3DToScreen } from "./utils/animation";
 
+const deviceState = vi.hoisted(() => ({ type: "desktop" }));
+
 vi.mock("@react-three/fiber", () => ({
   Canvas: ({ children, onCreated }) => {
     const onCreatedRef = useRef(onCreated);
@@ -44,13 +46,14 @@ vi.mock("./components/3d/MicroEncabulatorModel", () => ({
   },
 }));
 vi.mock("./utils/deviceDetection", () => ({
-  getDeviceType: () => "desktop",
+  getDeviceType: () => deviceState.type,
   getOrientation: () => "l",
 }));
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  deviceState.type = "desktop";
 });
 
 afterEach(() => {
@@ -100,4 +103,27 @@ it("projects original world-space anchors with the original camera framing", () 
   expect(screen.getByTestId("camera").getAttribute("data-target")).toBe(
     STOPS[0].cameraTarget.join(",")
   );
+});
+
+it("uses the same 3D anchor projection on mobile", () => {
+  deviceState.type = "mobile";
+  render(<App />);
+  fireEvent.wheel(window, { deltaY: 100 });
+  act(() => vi.advanceTimersByTime(400));
+
+  const camera = new THREE.PerspectiveCamera(45, 800 / 600, 0.1, 5000);
+  camera.position.set(0, 0, 100);
+  camera.lookAt(0, 0, 0);
+  const { x, y, z } = STOPS[1].lineTo;
+  const expected = project3DToScreen(
+    new THREE.Vector3(x, y, z),
+    camera,
+    { width: 800, height: 600 }
+  );
+  const line = document.querySelector("svg.overlay-lines line");
+
+  expect(screen.getByTestId("model")).toBeTruthy();
+  expect(document.querySelector(".snapshot-img")).toBeNull();
+  expect(Number(line.getAttribute("x2"))).toBeCloseTo(expected.x);
+  expect(Number(line.getAttribute("y2"))).toBeCloseTo(expected.y);
 });

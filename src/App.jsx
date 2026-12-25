@@ -18,38 +18,11 @@ import MicroEncabulatorModel from "./components/3d/MicroEncabulatorModel";
 import FitCameraToModel from "./components/3d/FitCameraToModel";
 import CreditsModal from "./components/CreditsModal";
 import SVGLines from "./components/SVGLines";
-import SnapshotDisplay from "./components/SnapshotDisplay";
-import { getNextStopIndex, isSnapshotDevice } from "./utils/navigation";
-import { normalizeSnapshotLine } from "./utils/snapshotLines";
-
-/**
- * Asset Path Strategy:
- * - Uses Vite's BASE_URL for environment-aware path resolution of all assets
- * - Development: BASE_URL = "/" -> "/snapshots/..."
- * - Production: BASE_URL = "/micro-encabulator-site/" -> "/micro-encabulator-site/snapshots/..."
- */
-
-// Get base URL for asset paths
-const base = import.meta.env.BASE_URL;
-
-/**
- * Main Application Component
- *
- * Asset Path Strategy:
- * - Uses absolute paths for all assets (/snapshots/...)
- * - Paths automatically resolve correctly in both environments:
- *   1. Development: http://localhost:5173/snapshots/...
- *   2. Production: https://[username].github.io/micro-encabulator-site/snapshots/...
- *
- * Environment-specific Path Resolution:
- * - Local Development: Vite serves from root (/)
- * - GitHub Pages: Base path (/micro-encabulator-site/) automatically prepended
- * - No manual path manipulation needed - handled by Vite's base configuration
- */
+import { getNextStopIndex } from "./utils/navigation";
 
 /**
  * Main application component for the Micro-encabulator interactive site.
- * Handles 3D model, snapshot mode, navigation, overlays, and responsive logic.
+ * Handles the 3D model, navigation, overlays, and responsive layout.
  */
 function App() {
   const [stop, setStop] = useState(0);
@@ -62,17 +35,11 @@ function App() {
   });
   const [fade, setFade] = useState(1); // 1 = visible, 0 = hidden
   const [shouldAnimate, setShouldAnimate] = useState(false);
-  const [crossfade, setCrossfade] = useState({
-    prevImg: null,
-    nextImg: null,
-    fading: false,
-    direction: null,
-  });
   const stopData = STOPS[stop];
   const modalRef = useRef();
   const modelRef = useRef();
   const [showCredits, setShowCredits] = useState(false);
-  const touchTransitionTimersRef = useRef([]);
+  const touchTransitionTimerRef = useRef(null);
   const wheelFadeTimerRef = useRef(null);
 
   // Device and orientation detection
@@ -83,110 +50,22 @@ function App() {
     "ontouchstart" in window || navigator.maxTouchPoints > 0;
   const isTouchDevice =
     deviceType === "mobile" || deviceType === "tablet" || isTouch;
-  const useSnapshotsOnly = isSnapshotDevice(deviceType);
 
-  // Log device info for debugging
-
-  // Never show loading spinner for snapshot mode
-  useEffect(() => {
-    if (useSnapshotsOnly) {
-      setLoading(false);
-    }
-  }, [useSnapshotsOnly]);
-
-  // Determine snapshot folder and image path for current stop
-  let snapshotFolder = null;
-  if (deviceType === "mobile") snapshotFolder = `mobile-${orientation}`;
-  else if (deviceType === "tablet") snapshotFolder = `tablet-${orientation}`;
-
-  let snapshotImg = null;
-  if (snapshotFolder) {
-    const stopSuffix =
-      deviceType === "mobile" ? `m${orientation}` : `t${orientation}`;
-    snapshotImg =
-      base + `snapshots/${snapshotFolder}/stop${stop}${stopSuffix}.webp`;
-  }
-
-  useEffect(() => {
-    if (!snapshotFolder) return;
-
-    const stopSuffix =
-      deviceType === "mobile" ? `m${orientation}` : `t${orientation}`;
-    const neighborIndexes = [
-      getNextStopIndex(stop, "up", STOPS.length),
-      getNextStopIndex(stop, "down", STOPS.length),
-    ];
-
-    neighborIndexes.forEach((neighborIndex) => {
-      const image = new Image();
-      image.src =
-        base +
-        `snapshots/${snapshotFolder}/stop${neighborIndex}${stopSuffix}.webp`;
-    });
-  }, [deviceType, orientation, snapshotFolder, stop]);
-
-  // Crossfade logic for mobile/tablet
-  useEffect(() => {
-    if (deviceType === "desktop") return;
-    setCrossfade((prev) => ({
-      prevImg: prev.nextImg || snapshotImg,
-      nextImg: snapshotImg,
-      fading: false,
-      direction: null,
-    }));
-  }, [deviceType, orientation, snapshotImg]);
-
-  // Touch navigation handler (with crossfade)
+  // Touch navigation handler
   const handleTouchNav = useCallback((direction) => {
-    if (loading || crossfade.fading) return;
+    if (loading || fade === 0) return;
     const nextStop = getNextStopIndex(stop, direction, STOPS.length);
+    if (nextStop === stop) return;
 
-    // Fade out the current overlay and lines
     setFade(0);
-
-    if (nextStop !== stop) {
-      // Fade out current overlays
-      setFade(0);
-      setShouldAnimate(false);
-
-      if (deviceType !== "desktop") {
-        // Start crossfade after overlay fade out
-        const nextFolder =
-          deviceType === "mobile"
-            ? `mobile-${orientation}`
-            : `tablet-${orientation}`;
-        const nextSuffix =
-          deviceType === "mobile" ? `m${orientation}` : `t${orientation}`;
-        const nextImg =
-          base + `snapshots/${nextFolder}/stop${nextStop}${nextSuffix}.webp`;
-
-        setCrossfade({
-          prevImg: snapshotImg,
-          nextImg: nextImg,
-          fading: true,
-          direction,
-        });
-
-        const stopTimer = setTimeout(() => {
-          setStop(nextStop);
-          const fadeTimer = setTimeout(() => {
-            setCrossfade((prev) => ({
-              ...prev,
-              fading: false,
-              prevImg: null,
-            }));
-            // Fade in the new overlay and lines
-            setFade(1);
-            setShouldAnimate(true);
-          }, 50);
-          touchTransitionTimersRef.current.push(fadeTimer);
-        }, 400);
-        touchTransitionTimersRef.current.push(stopTimer);
-      } else {
-        setStop(nextStop);
-      }
-    }
-  }, [loading, crossfade.fading, stop, deviceType, orientation, snapshotImg]);
+    setShouldAnimate(false);
+    touchTransitionTimerRef.current = setTimeout(() => {
+      setStop(nextStop);
+      setFade(1);
+      setShouldAnimate(true);
+      touchTransitionTimerRef.current = null;
+    }, 400);
+  }, [loading, fade, stop]);
 
   // Update canvas size on window resize
   useEffect(() => {
@@ -266,7 +145,7 @@ function App() {
       }
       if (direction) {
         event.preventDefault();
-        if (useSnapshotsOnly) handleTouchNav(direction);
+        if (deviceType !== "desktop") handleTouchNav(direction);
         else {
           setFade(0);
           setShouldAnimate(false);
@@ -281,12 +160,13 @@ function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showCredits, stop, useSnapshotsOnly, handleTouchNav]);
+  }, [showCredits, stop, deviceType, handleTouchNav]);
 
   useEffect(() => {
     return () => {
-      touchTransitionTimersRef.current.forEach(clearTimeout);
-      touchTransitionTimersRef.current = [];
+      if (touchTransitionTimerRef.current) {
+        clearTimeout(touchTransitionTimerRef.current);
+      }
     };
   }, []);
 
@@ -304,27 +184,9 @@ function App() {
     }
   }, [stop, canvasSize]);
 
-  // Calculate lineProps for SVG overlay (desktop) or use 2D for mobile/tablet
+  // Project the same 3D anchor on every device.
   let lineProps = null;
-  if (deviceType !== "desktop" && stop !== 0) {
-    // Device/orientation-specific overrides for mobile/tablet
-    let override = null;
-    if (deviceType === "mobile") {
-      if (orientation === "p" && stopData.line2DMobilePortrait) {
-        override = stopData.line2DMobilePortrait;
-      } else if (orientation === "l" && stopData.line2DMobileLandscape) {
-        override = stopData.line2DMobileLandscape;
-      }
-    } else if (deviceType === "tablet") {
-      if (orientation === "p" && stopData.line2DTabletPortrait) {
-        override = stopData.line2DTabletPortrait;
-      } else if (orientation === "l" && stopData.line2DTabletLandscape) {
-        override = stopData.line2DTabletLandscape;
-      }
-    }
-    lineProps =
-      normalizeSnapshotLine(override || stopData.line2D, canvasSize) || null;
-  } else if (cameraObj && modalPos && stopData.lineTo) {
+  if (cameraObj && modalPos && stopData.lineTo) {
     const linePoint = new THREE.Vector3(
       stopData.lineTo.x,
       stopData.lineTo.y,
@@ -374,63 +236,41 @@ function App() {
   return (
     <div className="app-container">
       <main className="viewer-main">
-        {/* Snapshots for mobile/tablet, 3D model for desktop */}
-        {useSnapshotsOnly ? (
-          <SnapshotDisplay
-            crossfade={{
-              phase: crossfade.fading
-                ? "fade-out"
-                : crossfade.prevImg
-                ? "idle"
-                : "fade-in",
-              prev: crossfade.prevImg,
-              next: crossfade.nextImg,
-            }}
-            snapshotImg={snapshotImg}
-            stop={stop}
-            lineProps={lineProps}
+        <Canvas
+          camera={{
+            position: [-200, 0, 0],
+            fov: 45,
+            near: 0.1,
+            far: 5000,
+          }}
+          shadows
+          className="canvas"
+          onCreated={({ camera, size }) => {
+            setCameraObj(camera);
+            setCanvasSize({ width: size.width, height: size.height });
+          }}
+          onResize={({ size }) =>
+            setCanvasSize({ width: size.width, height: size.height })
+          }
+        >
+          <color attach="background" args={["#44484f"]} />
+          <ambientLight intensity={0.7} />
+          <directionalLight position={[5, 20, 20]} intensity={0.7} />
+          <MicroEncabulatorModel
+            ref={modelRef}
+            onBounds={setBounds}
+            setLoading={setLoading}
+            targetRotation={stopData.rotation}
+            shouldAnimate={shouldAnimate}
           />
-        ) : deviceType !== "desktop" && !snapshotImg ? (
-          <div className="no-image-available">
-            No image available for this device/stop.
-          </div>
-        ) : (
-          <Canvas
-            camera={{
-              position: [-200, 0, 0],
-              fov: 45,
-              near: 0.1,
-              far: 5000,
-            }}
-            shadows
-            className="canvas"
-            onCreated={({ camera, size }) => {
-              setCameraObj(camera);
-              setCanvasSize({ width: size.width, height: size.height });
-            }}
-            onResize={({ size }) =>
-              setCanvasSize({ width: size.width, height: size.height })
-            }
-          >
-            <color attach="background" args={["#44484f"]} />
-            <ambientLight intensity={0.7} />
-            <directionalLight position={[5, 20, 20]} intensity={0.7} />
-            <MicroEncabulatorModel
-              ref={modelRef}
-              onBounds={setBounds}
-              setLoading={setLoading}
-              targetRotation={stopData.rotation}
-              shouldAnimate={shouldAnimate}
-            />
-            <FitCameraToModel
-              bounds={bounds}
-              cameraTarget={STOPS[0].cameraTarget}
-              cameraPos={STOPS[0].cameraPos}
-            />
-            <Environment preset="city" />
-            <OrbitControls enablePan={false} enableZoom={false} />
-          </Canvas>
-        )}
+          <FitCameraToModel
+            bounds={bounds}
+            cameraTarget={STOPS[0].cameraTarget}
+            cameraPos={STOPS[0].cameraPos}
+          />
+          <Environment preset="city" />
+          <OrbitControls enablePan={false} enableZoom={false} />
+        </Canvas>
         {/* Loading spinner overlay: only show when loading is true */}
         {loading && (
           <div className="loading-overlay">
@@ -461,8 +301,8 @@ function App() {
           viewportSize={canvasSize}
           fade={fade}
         />
-        {/* SVG lines overlay for desktop (already handled above for mobile/tablet) */}
-        {deviceType === "desktop" && lineProps && (
+        {/* SVG lines use the projected 3D anchor on every device */}
+        {lineProps && (
           <SVGLines
             lineProps={lineProps}
             visible={fade === 1 && stop !== 0}

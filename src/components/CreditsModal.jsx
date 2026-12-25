@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
 /**
  * CreditsModal Component
@@ -37,20 +37,49 @@ import React from "react";
  * Appears as an overlay when showCredits is true.
  */
 function CreditsModal({ showCredits, setShowCredits }) {
+  const closeButtonRef = useRef(null);
+  const previousFocusRef = useRef(document.activeElement);
+
+  useEffect(() => {
+    if (!showCredits) return;
+    const previousFocus = previousFocusRef.current;
+    closeButtonRef.current?.focus();
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setShowCredits(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus();
+    };
+  }, [showCredits, setShowCredits]);
+
   if (!showCredits) return null;
 
   return (
     <div
       className="credits-modal-overlay"
-      style={{ zIndex: 2000 }}
       onClick={() => setShowCredits(false)}
     >
-      <div className="credits-modal" onClick={(e) => e.stopPropagation()}>
-        <span className="credits-close" onClick={() => setShowCredits(false)}>
+      <div
+        className="credits-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="credits-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          ref={closeButtonRef}
+          type="button"
+          className="credits-close"
+          onClick={() => setShowCredits(false)}
+        >
           close
-        </span>
+        </button>
         <div className="credits-content">
-          <div className="credits-blurb">
+          <div id="credits-title" className="credits-blurb">
             Website by David G. Smith, (c) 2025, DGS Creative, LLC
           </div>
           <div className="credits-adapted">Adapted from these originals:</div>

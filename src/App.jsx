@@ -1,18 +1,26 @@
-import React, { useEffect, useRef, useState, useLayoutEffect } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useLayoutEffect,
+} from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Environment } from "@react-three/drei";
 import * as THREE from "three";
 import "./App.css";
 import ModelLabel from "./components/ModelLabel";
 import TouchNavControls from "./components/TouchNavControls";
-import { STOPS, getResponsiveLabelPos } from "./data/stopsData";
+import { STOPS } from "./data/stopsData";
 import { getDeviceType, getOrientation } from "./utils/deviceDetection";
-import { easeInOutCubic, lerp, project3DToScreen } from "./utils/animation";
+import { project3DToScreen } from "./utils/animation";
 import MicroEncabulatorModel from "./components/3d/MicroEncabulatorModel";
 import FitCameraToModel from "./components/3d/FitCameraToModel";
 import CreditsModal from "./components/CreditsModal";
 import SVGLines from "./components/SVGLines";
 import SnapshotDisplay from "./components/SnapshotDisplay";
+import { getNextStopIndex, isSnapshotDevice } from "./utils/navigation";
+import { normalizeSnapshotLine } from "./utils/snapshotLines";
 
 /**
  * Asset Path Strategy:
@@ -64,25 +72,18 @@ function App() {
   const modalRef = useRef();
   const modelRef = useRef();
   const [showCredits, setShowCredits] = useState(false);
-  const [animatedCameraPos, setAnimatedCameraPos] = useState(
-    STOPS[0].cameraPos
-  );
-  const [animatedCameraTarget, setAnimatedCameraTarget] = useState(
-    STOPS[0].cameraTarget
-  );
-
-  // Responsive label position for current stop
-  const responsiveLabelPos = getResponsiveLabelPos(stopData, canvasSize);
+  const touchTransitionTimersRef = useRef([]);
+  const wheelFadeTimerRef = useRef(null);
 
   // Device and orientation detection
   const deviceType = getDeviceType();
   const orientation = getOrientation(canvasSize.width, canvasSize.height);
 
-  // Touch device detection for navigation and snapshot mode
-  const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+  const isTouch =
+    "ontouchstart" in window || navigator.maxTouchPoints > 0;
   const isTouchDevice =
     deviceType === "mobile" || deviceType === "tablet" || isTouch;
-  const useSnapshotsOnly = isTouchDevice;
+  const useSnapshotsOnly = isSnapshotDevice(deviceType);
 
   // Log device info for debugging
 
@@ -106,6 +107,24 @@ function App() {
       base + `snapshots/${snapshotFolder}/stop${stop}${stopSuffix}.webp`;
   }
 
+  useEffect(() => {
+    if (!snapshotFolder) return;
+
+    const stopSuffix =
+      deviceType === "mobile" ? `m${orientation}` : `t${orientation}`;
+    const neighborIndexes = [
+      getNextStopIndex(stop, "up", STOPS.length),
+      getNextStopIndex(stop, "down", STOPS.length),
+    ];
+
+    neighborIndexes.forEach((neighborIndex) => {
+      const image = new Image();
+      image.src =
+        base +
+        `snapshots/${snapshotFolder}/stop${neighborIndex}${stopSuffix}.webp`;
+    });
+  }, [deviceType, orientation, snapshotFolder, stop]);
+
   // Crossfade logic for mobile/tablet
   useEffect(() => {
     if (deviceType === "desktop") return;
@@ -118,18 +137,13 @@ function App() {
   }, [deviceType, orientation, snapshotImg]);
 
   // Touch navigation handler (with crossfade)
-  const handleTouchNav = (direction) => {
+  const handleTouchNav = useCallback((direction) => {
     if (loading || crossfade.fading) return;
-    let nextStop = stop;
+    const nextStop = getNextStopIndex(stop, direction, STOPS.length);
 
     // Fade out the current overlay and lines
     setFade(0);
 
-    if (direction === "up") {
-      nextStop = stop < STOPS.length - 1 ? stop + 1 : 0;
-    } else if (direction === "down") {
-      nextStop = stop > 0 ? stop - 1 : STOPS.length - 1;
-    }
     if (nextStop !== stop) {
       // Fade out current overlays
       setFade(0);
@@ -153,9 +167,9 @@ function App() {
           direction,
         });
 
-        setTimeout(() => {
+        const stopTimer = setTimeout(() => {
           setStop(nextStop);
-          setTimeout(() => {
+          const fadeTimer = setTimeout(() => {
             setCrossfade((prev) => ({
               ...prev,
               fading: false,
@@ -165,12 +179,14 @@ function App() {
             setFade(1);
             setShouldAnimate(true);
           }, 50);
+          touchTransitionTimersRef.current.push(fadeTimer);
         }, 400);
+        touchTransitionTimersRef.current.push(stopTimer);
       } else {
         setStop(nextStop);
       }
     }
-  };
+  }, [loading, crossfade.fading, stop, deviceType, orientation, snapshotImg]);
 
   // Update canvas size on window resize
   useEffect(() => {
@@ -183,7 +199,6 @@ function App() {
 
   // Fade logic on scroll: fade out, change stop, fade in
   useEffect(() => {
-    let timeout;
     let lastScrollTime = 0;
     const scrollDelay = 500; // Minimum time between scrolls (ms)
     const scrollThreshold = 20; // Minimum scroll delta to trigger navigation
@@ -203,12 +218,11 @@ function App() {
         return;
       }
 
-      let nextStop = stop;
-      if (e.deltaY > 0) {
-        nextStop = stop < STOPS.length - 1 ? stop + 1 : 0;
-      } else if (e.deltaY < 0) {
-        nextStop = stop > 0 ? stop - 1 : STOPS.length - 1;
-      }
+      const nextStop = getNextStopIndex(
+        stop,
+        e.deltaY > 0 ? "down" : "up",
+        STOPS.length
+      );
 
       if (nextStop !== stop) {
         lastScrollTime = now;
@@ -216,13 +230,10 @@ function App() {
         setShouldAnimate(false);
 
         // Wait for fade out to complete before changing stop
-        timeout = setTimeout(() => {
+        wheelFadeTimerRef.current = setTimeout(() => {
           setStop(nextStop);
-          // Wait a frame before starting fade in
-          requestAnimationFrame(() => {
-            setFade(1);
-            setShouldAnimate(true);
-          });
+          setFade(1);
+          setShouldAnimate(true);
         }, fadeOutDuration);
       }
     };
@@ -230,51 +241,54 @@ function App() {
     window.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       window.removeEventListener("wheel", onWheel);
-      clearTimeout(timeout);
+      if (wheelFadeTimerRef.current) clearTimeout(wheelFadeTimerRef.current);
     };
   }, [stop, loading]);
 
-  // Animate camera position and target on stop change
   useEffect(() => {
-    const duration = 900;
-    const startPos = animatedCameraPos.slice();
-    const endPos = stopData.cameraPos.slice();
-    const startTarget = animatedCameraTarget.slice();
-    const endTarget = stopData.cameraTarget.slice();
-    let startTime = null;
-    let frame;
+    const onKeyDown = (event) => {
+      if (showCredits) return;
 
-    function animate(now) {
-      if (startTime === null) startTime = now;
-      const elapsed = now - startTime;
-      let t = Math.min(elapsed / duration, 1);
-      t = easeInOutCubic(t);
-      setAnimatedCameraPos([
-        lerp(startPos[0], endPos[0], t),
-        lerp(startPos[1], endPos[1], t),
-        lerp(startPos[2], endPos[2], t),
-      ]);
-      setAnimatedCameraTarget([
-        lerp(startTarget[0], endTarget[0], t),
-        lerp(startTarget[1], endTarget[1], t),
-        lerp(startTarget[2], endTarget[2], t),
-      ]);
-      if (elapsed < duration) {
-        frame = requestAnimationFrame(animate);
-      } else {
-        setAnimatedCameraPos(endPos);
-        setAnimatedCameraTarget(endTarget);
+      let direction = null;
+      if (event.key === "ArrowDown" || event.key === "PageDown") direction = "down";
+      if (event.key === "ArrowUp" || event.key === "PageUp") direction = "up";
+      if (event.key === "Home") {
+        setFade(0);
+        setStop(0);
+        requestAnimationFrame(() => setFade(1));
+        return;
       }
-    }
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [
-    stop,
-    animatedCameraPos,
-    animatedCameraTarget,
-    stopData.cameraPos,
-    stopData.cameraTarget,
-  ]);
+      if (event.key === "End") {
+        setFade(0);
+        setStop(STOPS.length - 1);
+        requestAnimationFrame(() => setFade(1));
+        return;
+      }
+      if (direction) {
+        event.preventDefault();
+        if (useSnapshotsOnly) handleTouchNav(direction);
+        else {
+          setFade(0);
+          setShouldAnimate(false);
+          setStop(getNextStopIndex(stop, direction, STOPS.length));
+          requestAnimationFrame(() => {
+            setFade(1);
+            setShouldAnimate(true);
+          });
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showCredits, stop, useSnapshotsOnly, handleTouchNav]);
+
+  useEffect(() => {
+    return () => {
+      touchTransitionTimersRef.current.forEach(clearTimeout);
+      touchTransitionTimersRef.current = [];
+    };
+  }, []);
 
   // Get modal position for overlay line calculation
   const [modalPos, setModalPos] = useState(null);
@@ -308,17 +322,15 @@ function App() {
         override = stopData.line2DTabletLandscape;
       }
     }
-    lineProps = override || stopData.line2D || null;
+    lineProps =
+      normalizeSnapshotLine(override || stopData.line2D, canvasSize) || null;
   } else if (cameraObj && modalPos && stopData.lineTo) {
-    const screen = project3DToScreen(
-      new THREE.Vector3(
-        stopData.lineTo.x,
-        stopData.lineTo.y,
-        stopData.lineTo.z
-      ),
-      cameraObj,
-      canvasSize
+    const linePoint = new THREE.Vector3(
+      stopData.lineTo.x,
+      stopData.lineTo.y,
+      stopData.lineTo.z
     );
+    const screen = project3DToScreen(linePoint, cameraObj, canvasSize);
     // Anchor logic for modal endpoint
     let startX = modalPos.x;
     let startY = modalPos.y;
@@ -412,8 +424,8 @@ function App() {
             />
             <FitCameraToModel
               bounds={bounds}
-              cameraTarget={animatedCameraTarget}
-              cameraPos={animatedCameraPos}
+              cameraTarget={STOPS[0].cameraTarget}
+              cameraPos={STOPS[0].cameraPos}
             />
             <Environment preset="city" />
             <OrbitControls enablePan={false} enableZoom={false} />
@@ -444,7 +456,6 @@ function App() {
           isPanametric={stop === 1}
           modalRef={modalRef}
           modalClass={modalClass}
-          labelPos={responsiveLabelPos}
           deviceType={deviceType}
           orientation={orientation}
           viewportSize={canvasSize}

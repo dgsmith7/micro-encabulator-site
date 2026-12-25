@@ -45,7 +45,6 @@ function ModelLabel({
   deviceType,
   orientation,
   viewportSize,
-  labelPos,
   fade = 1,
 }) {
   // Removed debug logging for production

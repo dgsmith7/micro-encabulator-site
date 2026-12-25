@@ -45,6 +45,8 @@ export function lerp(a, b, t) {
  */
 export function project3DToScreen(vec3, camera, size) {
   if (!camera) return { x: 0, y: 0 };
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
   const projected = vec3.clone().project(camera);
   return {
     x: ((projected.x + 1) / 2) * size.width,

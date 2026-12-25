@@ -210,9 +210,9 @@ canvas {
     max-height: 35vh; /* Limit height to prevent overflow */
     overflow-y: auto; /* Allow scrolling if content is too tall */
     background: none; /* No background */
-    z-index: 999 !important; /* Ensure visibility */
-    display: block !important; /* Force display */
-    opacity: 1 !important;
+    z-index: 999;
+    display: block;
+    opacity: 1;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); /* Stronger text shadow for readability */
   }
 
@@ -227,7 +227,7 @@ canvas {
     padding: 0.5em 0.8em;
     max-width: 45vw;
     font-size: 0.8em;
-    display: block !important;
+    display: block;
     background: none;
     border-radius: 8px;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
@@ -292,12 +292,12 @@ canvas {
 
   /* Special handling for start modal in landscape */
   .model-label-overlay.start-modal {
-    bottom: 120px !important;
+    bottom: 120px;
     max-height: 160px;
     overflow-y: auto;
     padding: 1em 1.5em;
     max-width: 80vw;
-    z-index: 2000 !important;
+    z-index: 2000;
   }
 }
 .model-label-title {
@@ -392,7 +392,7 @@ canvas {
   /* But show them if touch is available (even on desktop) */
   @media (pointer: coarse) {
     .touch-nav-controls {
-      display: flex !important;
+      display: flex;
     }
   }
 }
@@ -469,6 +469,9 @@ canvas {
   color: var(--color-accent);
   cursor: pointer;
   text-decoration: underline;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-main);
 }
 .credits-content a {
   color: var(--color-accent);
@@ -629,6 +632,17 @@ canvas {
   }
   100% {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
   }
 }
 

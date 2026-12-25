@@ -19,7 +19,8 @@
  * - Mobile/tablet specific line positions
  * - Orientation-specific adjustments
  * - Custom modal classes for specific views
- * - Mobile line starts use viewport coordinates; tips use snapshot image coordinates
+ * - Mobile line starts use viewport coordinates; tips match the desktop anchors
+ *   in normalized snapshot image coordinates
  *
  * Usage:
  * - Drives main navigation sequence
@@ -65,8 +66,8 @@ export const STOPS = [
     lineTo: { x: 2, y: 2, z: 0 },
     lineAnchor: "top",
     line2D: { startX: 200, startY: 180, endX: 300, endY: 100 },
-    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.32, endY: 0.46 },
-    line2DMobileLandscape: { startX: 0.30, startY: 0.59, endX: 0.49, endY: 0.55 },
+    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.502, endY: 0.516 },
+    line2DMobileLandscape: { startX: 0.30, startY: 0.59, endX: 0.501, endY: 0.537 },
     line2DTabletPortrait: { startX: 0.30, startY: 0.80, endX: 0.55, endY: 0.52 },
     line2DTabletLandscape: { startX: 0.25, startY: 0.75, endX: 0.51, endY: 0.52 },
   },
@@ -81,8 +82,8 @@ export const STOPS = [
     modalClass: "spurving-modal",
     lineAnchor: "top",
     line2D: { startX: 100, startY: 220, endX: 60, endY: 100 },
-    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.50, endY: 0.50 },
-    line2DMobileLandscape: { startX: 0.31, startY: 0.59, endX: 0.52, endY: 0.54 },
+    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.437, endY: 0.504 },
+    line2DMobileLandscape: { startX: 0.31, startY: 0.59, endX: 0.453, endY: 0.508 },
     line2DTabletPortrait: { startX: 0.30, startY: 0.80, endX: 0.47, endY: 0.47 },
     line2DTabletLandscape: { startX: 0.25, startY: 0.75, endX: 0.48, endY: 0.51 },
   },
@@ -96,8 +97,8 @@ export const STOPS = [
     lineTo: { x: 80, y: 20, z: 130 },
     lineAnchor: "top",
     line2D: { startX: 180, startY: 120, endX: 250, endY: 60 },
-    line2DMobilePortrait: { startX: 0.51, startY: 0.62, endX: 0.67, endY: 0.50 },
-    line2DMobileLandscape: { startX: 0.45, startY: 0.59, endX: 0.62, endY: 0.54 },
+    line2DMobilePortrait: { startX: 0.51, startY: 0.62, endX: 0.652, endY: 0.504 },
+    line2DMobileLandscape: { startX: 0.45, startY: 0.59, endX: 0.614, endY: 0.510 },
     line2DTabletPortrait: { startX: 0.52, startY: 0.77, endX: 0.65, endY: 0.49 },
     line2DTabletLandscape: { startX: 0.53, startY: 0.72, endX: 0.64, endY: 0.52 },
   },
@@ -112,8 +113,8 @@ export const STOPS = [
     modalClass: "marzlevanes-modal",
     lineAnchor: "left",
     line2D: { startX: 300, startY: 400, endX: 350, endY: 500 },
-    line2DMobilePortrait: { startX: 0.51, startY: 0.68, endX: 0.48, endY: 0.47 },
-    line2DMobileLandscape: { startX: 0.68, startY: 0.56, endX: 0.51, endY: 0.54 },
+    line2DMobilePortrait: { startX: 0.51, startY: 0.68, endX: 0.508, endY: 0.525 },
+    line2DMobileLandscape: { startX: 0.68, startY: 0.56, endX: 0.506, endY: 0.474 },
     line2DTabletPortrait: { startX: 0.72, startY: 0.77, endX: 0.51, endY: 0.49 },
     line2DTabletLandscape: { startX: 0.78, startY: 0.70, endX: 0.55, endY: 0.53 },
   },
@@ -128,8 +129,8 @@ export const STOPS = [
     modalClass: "lotus-modal",
     lineAnchor: "left",
     line2D: { startX: 400, startY: 300, endX: 500, endY: 350 },
-    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.50, endY: 0.51 },
-    line2DMobileLandscape: { startX: 0.68, startY: 0.59, endX: 0.52, endY: 0.56 },
+    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.499, endY: 0.518 },
+    line2DMobileLandscape: { startX: 0.68, startY: 0.59, endX: 0.499, endY: 0.542 },
     line2DTabletPortrait: { startX: 0.72, startY: 0.80, endX: 0.52, endY: 0.51 },
     line2DTabletLandscape: { startX: 0.78, startY: 0.75, endX: 0.53, endY: 0.52 },
   },
@@ -144,8 +145,8 @@ export const STOPS = [
     modalClass: "tremie-modal",
     lineAnchor: "right",
     line2D: { startX: 120, startY: 500, endX: 200, endY: 600 },
-    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.49, endY: 0.51 },
-    line2DMobileLandscape: { startX: 0.28, startY: 0.62, endX: 0.51, endY: 0.54 },
+    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.500, endY: 0.518 },
+    line2DMobileLandscape: { startX: 0.28, startY: 0.62, endX: 0.500, endY: 0.543 },
     line2DTabletPortrait: { startX: 0.29, startY: 0.80, endX: 0.57, endY: 0.51 },
     line2DTabletLandscape: { startX: 0.23, startY: 0.75, endX: 0.57, endY: 0.56 },
   },
@@ -160,8 +161,8 @@ export const STOPS = [
     modalClass: "grammeters-modal",
     lineAnchor: "top",
     line2D: { startX: 80, startY: 80, endX: 40, endY: 40 },
-    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.38, endY: 0.56 },
-    line2DMobileLandscape: { startX: 0.54, startY: 0.62, endX: 0.40, endY: 0.66 },
+    line2DMobilePortrait: { startX: 0.51, startY: 0.71, endX: 0.389, endY: 0.557 },
+    line2DMobileLandscape: { startX: 0.54, startY: 0.62, endX: 0.417, endY: 0.635 },
     line2DTabletPortrait: { startX: 0.72, startY: 0.80, endX: 0.42, endY: 0.56 },
     line2DTabletLandscape: { startX: 0.74, startY: 0.75, endX: 0.43, endY: 0.60 },
   },
